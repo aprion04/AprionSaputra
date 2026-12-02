@@ -9,6 +9,7 @@ import { Link } from '@inertiajs/vue3';
             <Link href="/dashboard" class="block hover:text-gray-300">Dashboard</Link>
             <Link href="/" class="block hover:text-gray-300">Beranda</Link>
             <Link href="/books" class="block hover:text-gray-300">Data Buku</Link>
+            <Link href="/members" class="block hover:text-gray-300">Data Anggota</Link>
         </nav>
     </aside>
 </template>

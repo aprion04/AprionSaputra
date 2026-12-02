@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\BookController;
+use App\Http\Controllers\MemberController;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
@@ -26,6 +27,9 @@ Route::middleware('auth')->group(function () {
 
     // Route CRUD buku (hanya bisa diakses setelah login)
     Route::resource('books', BookController::class);
+
+    // Route CRUD anggota (hanya bisa diakses setelah login)
+    Route::resource('members', MemberController::class);
 });
 
 require __DIR__.'/auth.php';
