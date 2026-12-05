@@ -132,10 +132,10 @@ onBeforeUnmount(() => {
                     <tr v-for="member in daftarAnggota" :key="member.id">
                         <td class="border px-3 py-2">
                             <img
-                                v-if="member.foto"
-                                :src="`/storage/${member.foto}`"
+                                v-if="member.foto_url"
+                                :src="member.foto_url"
                                 alt="Foto anggota"
-                                class="h-16 w-16 object-cover"
+                                class="h-16 w-16 rounded object-cover"
                             >
                             <span v-else>-</span>
                         </td>

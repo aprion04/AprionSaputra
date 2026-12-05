@@ -134,10 +134,10 @@ function submit() {
                 <div>
                     <label class="block">Foto Saat Ini</label>
                     <img
-                        v-if="member.foto"
-                        :src="`/storage/${member.foto}`"
+                        v-if="member.foto_url"
+                        :src="member.foto_url"
                         alt="Foto saat ini"
-                        class="h-32 w-32 object-cover"
+                        class="h-32 w-32 rounded object-cover"
                     >
                     <span v-else>Belum ada foto</span>
                 </div>
