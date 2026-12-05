@@ -1,47 +1,126 @@
 <script setup>
+// Mengambil layout dashboard yang sudah dibuat pada Pertemuan 5 (lengkap dengan Sidebar)
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Link, router } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { ref, computed, watch, onBeforeUnmount } from 'vue';
+import axios from 'axios';
 
 const props = defineProps({
     books: Object,
     search: String,
 });
 
-// Langkah 8: Nilai awal kotak pencarian diisi dari props.search
-const keyword = ref(props.search);
+// Jeda debounce (milidetik). Tugas mandiri: ubah menjadi 800 untuk membandingkan.
+const JEDA_DEBOUNCE = 300;
 
-// Langkah 8: Kirim query string ?search=... saat menekan Enter
-function cari() {
-    router.get('/books', { search: keyword.value });
-}
+// Isi kotak pencarian; ?? '' berarti "jika kosong, pakai teks kosong"
+const keyword = ref(props.search ?? '');
 
-// Langkah 6: Konfirmasi sebelum menghapus data lalu kirim request DELETE
-function hapus(id) {
-    if (confirm('Yakin ingin menghapus buku ini?')) {
-        router.delete(route('books.destroy', id));
+// Hasil pencarian dari server. null artinya "belum ada pencarian"
+const hasilCari = ref(null);
+const sedangMencari = ref(false);
+const pesanError = ref('');
+
+// timer menyimpan hitungan mundur debounce; permintaan menyimpan pembatal Axios
+let timer = null;
+let permintaan = null;
+
+// Data yang ditampilkan: hasil pencarian jika ada, jika tidak daftar bawaan index()
+const daftarBuku = computed(() => hasilCari.value ?? props.books.data);
+
+// Mengirim permintaan AJAX ke /books/search lalu menyimpan hasilnya
+async function ambilHasil() {
+    // Batalkan permintaan sebelumnya agar jawaban lama tidak menimpa jawaban baru
+    if (permintaan) {
+        permintaan.abort();
+    }
+    permintaan = new AbortController();
+    sedangMencari.value = true;
+    pesanError.value = '';
+
+    try {
+        const respons = await axios.get(route('books.search'), {
+            params: { q: keyword.value.trim() },
+            signal: permintaan.signal,
+        });
+        hasilCari.value = respons.data;
+        sedangMencari.value = false;
+    } catch (error) {
+        // Permintaan yang sengaja dibatalkan bukan kesalahan
+        if (axios.isCancel(error)) {
+            return;
+        }
+        sedangMencari.value = false;
+        pesanError.value = 'Pencarian gagal. Muat ulang halaman, lalu coba lagi.';
     }
 }
+
+// Dijalankan setiap kali isi kotak pencarian berubah (setiap ketikan)
+watch(keyword, (nilai) => {
+    // Hentikan hitungan mundur lama (debounce)
+    clearTimeout(timer);
+
+    // Kotak dikosongkan: batalkan permintaan, kembali ke daftar bawaan
+    if (nilai.trim() === '') {
+        if (permintaan) {
+            permintaan.abort();
+        }
+        hasilCari.value = null;
+        sedangMencari.value = false;
+        pesanError.value = '';
+        return;
+    }
+
+    // Kirim permintaan hanya jika pengguna berhenti mengetik selama JEDA_DEBOUNCE
+    timer = setTimeout(ambilHasil, JEDA_DEBOUNCE);
+});
+
+// Hapus buku; hasil pencarian ikut diperbarui setelah penghapusan
+function hapus(id) {
+    if (confirm('Yakin ingin menghapus buku ini?')) {
+        router.delete(route('books.destroy', id), {
+            onSuccess: () => {
+                if (keyword.value.trim() !== '') {
+                    ambilHasil();
+                }
+            },
+        });
+    }
+}
+
+// Saat halaman ditinggalkan, hentikan timer dan permintaan yang masih berjalan
+onBeforeUnmount(() => {
+    clearTimeout(timer);
+    if (permintaan) {
+        permintaan.abort();
+    }
+});
 </script>
 
 <template>
     <AuthenticatedLayout>
         <h1>Data Buku</h1>
 
-        <!-- Langkah 6: Menampilkan flash message dari Langkah 5 -->
-        <div v-if="$page.props.flash.success">
+        <!-- Flash message: Menampilkan pesan sukses dari session jika ada -->
+        <div v-if="$page.props.flash.success" class="alert alert-success" style="color: red; margin-bottom: 10px;">
             {{ $page.props.flash.success }}
         </div>
 
+        <!-- Link menuju form tambah buku -->
         <Link href="/books/create">+ Tambah Buku</Link>
 
-        <!-- Langkah 8: Kotak pencarian di atas tabel -->
+        <!-- Tidak ada @keyup.enter: pencarian berjalan otomatis lewat watch(keyword) -->
         <input
             v-model="keyword"
-            @keyup.enter="cari"
             type="text"
-            placeholder="Cari judul atau pengarang..."
+            placeholder="Ketik judul, pengarang, atau penerbit..."
         >
+
+        <!-- Penanda bahwa permintaan AJAX sedang berjalan -->
+        <span v-if="sedangMencari">Mencari...</span>
+
+        <!-- Pesan jika permintaan AJAX gagal -->
+        <p v-if="pesanError">{{ pesanError }}</p>
 
         <table>
             <thead>
@@ -49,23 +128,25 @@ function hapus(id) {
                     <th>Kode</th>
                     <th>Judul</th>
                     <th>Pengarang</th>
-                    <th>Tahun</th>
                     <th>Stok</th>
                     <th>Aksi</th>
                 </tr>
             </thead>
             <tbody>
-                <tr v-for="book in books.data" :key="book.id">
+                <!-- v-for membaca daftarBuku (hasil pencarian atau daftar bawaan) -->
+                <tr v-for="book in daftarBuku" :key="book.id">
                     <td>{{ book.kode_buku }}</td>
                     <td>{{ book.judul }}</td>
                     <td>{{ book.pengarang }}</td>
-                    <td>{{ book.tahun }}</td>
                     <td>{{ book.stok }}</td>
                     <td>
-                        <!-- Langkah 6: Tombol Edit dan Hapus -->
                         <Link :href="`/books/${book.id}/edit`">Edit</Link>
                         <button @click="hapus(book.id)">Hapus</button>
                     </td>
+                </tr>
+                <!-- Pesan jika tidak ada data yang cocok -->
+                <tr v-if="daftarBuku.length === 0">
+                    <td colspan="5">Tidak ada buku yang ditemukan.</td>
                 </tr>
             </tbody>
         </table>

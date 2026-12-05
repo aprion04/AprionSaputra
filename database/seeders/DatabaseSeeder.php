@@ -21,5 +21,11 @@ class DatabaseSeeder extends Seeder
             'name' => 'Test User',
             'email' => 'test@example.com',
         ]);
+
+        // Data contoh buku dan anggota perpustakaan
+        $this->call([
+            BookSeeder::class,
+            MemberSeeder::class,
+        ]);
     }
 }

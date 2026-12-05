@@ -1,24 +1,99 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Link, router } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { ref, computed, watch, onBeforeUnmount } from 'vue';
+import axios from 'axios';
 
 const props = defineProps({
     members: Object,
     search: String,
 });
 
-const keyword = ref(props.search);
+// Jeda debounce (milidetik)
+const JEDA_DEBOUNCE = 300;
 
-function cari() {
-    router.get('/members', { search: keyword.value });
-}
+// Isi kotak pencarian; ?? '' berarti "jika kosong, pakai teks kosong"
+const keyword = ref(props.search ?? '');
 
-function hapus(id) {
-    if (confirm('Yakin ingin menghapus anggota ini?')) {
-        router.delete(route('members.destroy', id));
+// Hasil pencarian dari server. null artinya "belum ada pencarian"
+const hasilCari = ref(null);
+const sedangMencari = ref(false);
+const pesanError = ref('');
+
+// timer menyimpan hitungan mundur debounce; permintaan menyimpan pembatal Axios
+let timer = null;
+let permintaan = null;
+
+// Data yang ditampilkan: hasil pencarian jika ada, jika tidak daftar bawaan
+const daftarAnggota = computed(() => hasilCari.value ?? props.members.data);
+
+// Mengirim permintaan AJAX ke /members/search lalu menyimpan hasilnya
+async function ambilHasil() {
+    // Batalkan permintaan sebelumnya agar jawaban lama tidak menimpa jawaban baru
+    if (permintaan) {
+        permintaan.abort();
+    }
+    permintaan = new AbortController();
+    sedangMencari.value = true;
+    pesanError.value = '';
+
+    try {
+        const respons = await axios.get(route('members.search'), {
+            params: { q: keyword.value.trim() },
+            signal: permintaan.signal,
+        });
+        hasilCari.value = respons.data;
+        sedangMencari.value = false;
+    } catch (error) {
+        // Permintaan yang sengaja dibatalkan bukan kesalahan
+        if (axios.isCancel(error)) {
+            return;
+        }
+        sedangMencari.value = false;
+        pesanError.value = 'Pencarian gagal. Muat ulang halaman, lalu coba lagi.';
     }
 }
+
+// Dijalankan setiap kali isi kotak pencarian berubah (setiap ketikan)
+watch(keyword, (nilai) => {
+    // Hentikan hitungan mundur lama (debounce)
+    clearTimeout(timer);
+
+    // Kotak dikosongkan: batalkan permintaan, kembali ke daftar bawaan
+    if (nilai.trim() === '') {
+        if (permintaan) {
+            permintaan.abort();
+        }
+        hasilCari.value = null;
+        sedangMencari.value = false;
+        pesanError.value = '';
+        return;
+    }
+
+    // Kirim permintaan hanya jika pengguna berhenti mengetik selama JEDA_DEBOUNCE
+    timer = setTimeout(ambilHasil, JEDA_DEBOUNCE);
+});
+
+// Hapus anggota; hasil pencarian ikut diperbarui setelah penghapusan
+function hapus(id) {
+    if (confirm('Yakin ingin menghapus anggota ini?')) {
+        router.delete(route('members.destroy', id), {
+            onSuccess: () => {
+                if (keyword.value.trim() !== '') {
+                    ambilHasil();
+                }
+            },
+        });
+    }
+}
+
+// Saat halaman ditinggalkan, hentikan timer dan permintaan yang masih berjalan
+onBeforeUnmount(() => {
+    clearTimeout(timer);
+    if (permintaan) {
+        permintaan.abort();
+    }
+});
 </script>
 
 <template>
@@ -34,11 +109,13 @@ function hapus(id) {
                 <Link href="/members/create">+ Tambah Anggota</Link>
                 <input
                     v-model="keyword"
-                    @keyup.enter="cari"
                     type="text"
-                    placeholder="Cari nama atau NIS/NIM..."
+                    placeholder="Ketik nama atau NIS/NIM..."
                 >
+                <span v-if="sedangMencari" class="text-gray-500">Mencari...</span>
             </div>
+
+            <div v-if="pesanError" class="my-2 text-red-600">{{ pesanError }}</div>
 
             <table class="border-collapse">
                 <thead>
@@ -51,7 +128,8 @@ function hapus(id) {
                     </tr>
                 </thead>
                 <tbody>
-                    <tr v-for="member in members.data" :key="member.id">
+                    <!-- v-for membaca daftarAnggota (hasil pencarian atau daftar bawaan) -->
+                    <tr v-for="member in daftarAnggota" :key="member.id">
                         <td class="border px-3 py-2">
                             <img
                                 v-if="member.foto"
@@ -69,13 +147,16 @@ function hapus(id) {
                             <button @click="hapus(member.id)">Hapus</button>
                         </td>
                     </tr>
-                    <tr v-if="members.data.length === 0">
-                        <td colspan="5" class="border px-3 py-2">Belum ada data anggota.</td>
+                    <tr v-if="daftarAnggota.length === 0">
+                        <td colspan="5" class="border px-3 py-2">
+                            {{ keyword.trim() !== '' ? 'Tidak ada anggota yang ditemukan.' : 'Belum ada data anggota.' }}
+                        </td>
                     </tr>
                 </tbody>
             </table>
 
-            <div class="mt-3 flex gap-3">
+            <!-- Paginasi hanya relevan untuk daftar bawaan; disembunyikan saat mencari -->
+            <div v-if="hasilCari === null" class="mt-3 flex gap-3">
                 <template v-for="link in members.links" :key="link.label">
                     <Link v-if="link.url" :href="link.url" v-html="link.label" />
                     <span v-else v-html="link.label" class="text-gray-400" />
