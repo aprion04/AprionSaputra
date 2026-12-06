@@ -14,10 +14,10 @@ class Loan extends Model
     // Mengaktifkan fitur factory (membuat data contoh) pada model ini
     use HasFactory;
 
-    // Aturan denda perpustakaan: Rp1.000 untuk setiap hari keterlambatan.
+    // Aturan denda perpustakaan: Rp2.000 untuk setiap hari keterlambatan.
     // Disimpan sebagai konstanta agar angkanya hanya ditulis di SATU tempat.
     // Jika aturan berubah, cukup ubah angka ini.
-    public const DENDA_PER_HARI = 1000;
+    public const DENDA_PER_HARI = 2000;
 
     // Kolom yang boleh diisi lewat create() dan update().
     // Kolom yang tidak terdaftar di sini akan ditolak oleh Laravel.

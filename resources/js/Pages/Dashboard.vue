@@ -29,8 +29,8 @@ function formatRupiah(angka) {
 
         <div class="p-4">
             <!-- Kotak kartu: 1 kolom di layar kecil, 2 kolom di layar
-                 sedang, 4 kolom di layar besar. gap-4 = jarak antar kartu. -->
-            <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+                 sedang, 5 kolom di layar besar. gap-4 = jarak antar kartu. -->
+            <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
 
                 <!-- KARTU 1: Judul Buku.
                      border-l-4 border-blue-500 = garis biru di sisi kiri.
@@ -100,12 +100,27 @@ function formatRupiah(angka) {
                         Dari buku yang sudah dikembalikan
                     </div>
                 </div>
+
+                <!-- KARTU 5 (Latihan 2): Peminjaman Hari Ini.
+                     Menghitung transaksi yang tanggal_pinjam-nya hari ini. -->
+                <div
+                    class="rounded-lg border-l-4 border-purple-500 bg-white p-5
+                           shadow-sm"
+                >
+                    <div class="text-sm text-gray-500">Peminjaman Hari Ini</div>
+                    <div class="text-3xl font-bold text-gray-800">
+                        {{ statistik.peminjaman_hari_ini }}
+                    </div>
+                    <div class="text-xs text-gray-500">
+                        Transaksi pada tanggal hari ini
+                    </div>
+                </div>
             </div>
 
             <!-- Kotak grafik. mt-4 = jarak dari kartu di atasnya. -->
             <div class="mt-4 rounded-lg bg-white p-5 shadow-sm">
                 <h3 class="mb-3 font-semibold text-gray-800">
-                    Peminjaman 6 Bulan Terakhir
+                    Peminjaman 12 Bulan Terakhir
                 </h3>
                 <!-- Mengirim label dan jumlah ke BarChart sebagai props.
                      Tanda : di depan nama atribut = nilainya variabel,

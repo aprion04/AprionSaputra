@@ -35,7 +35,11 @@ class DashboardController extends Controller
         // Jumlah seluruh denda yang tercatat pada kolom denda
         $totalDenda = (int) Loan::sum('denda');
 
-        // ---- Bagian 2: data grafik peminjaman 6 bulan terakhir ----
+        // Latihan 2: banyak peminjaman yang tanggal pinjamnya hari ini
+        $peminjamanHariIni = Loan::where('tanggal_pinjam', today()->toDateString())
+            ->count();
+
+        // ---- Bagian 2: data grafik peminjaman 12 bulan terakhir ----
 
         // Singkatan nama bulan. Indeks 0 = Januari, indeks 11 = Desember.
         $namaBulan = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
@@ -45,9 +49,9 @@ class DashboardController extends Controller
         $label = [];
         $jumlah = [];
 
-        // Ulangi dari 5 sampai 0: 5 bulan lalu, ..., bulan lalu, bulan ini.
+        // Latihan 3: ulangi dari 11 sampai 0 agar tampil 12 bulan terakhir.
         // Dengan begitu bulan terlama di kiri dan bulan ini di kanan.
-        for ($i = 5; $i >= 0; $i--) {
+        for ($i = 11; $i >= 0; $i--) {
             // Tanggal 1 pada bulan ke-$i sebelum bulan ini
             $awal = today()->startOfMonth()->subMonths($i);
             // Hari terakhir pada bulan yang sama
@@ -74,6 +78,7 @@ class DashboardController extends Controller
                 'sedang_dipinjam' => $sedangDipinjam,
                 'terlambat' => $terlambat,
                 'total_denda' => $totalDenda,
+                'peminjaman_hari_ini' => $peminjamanHariIni,
             ],
             'grafik' => [
                 'label' => $label,
